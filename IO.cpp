@@ -206,10 +206,37 @@ void CIO::process()
       case STATE_DMR:
 #if defined(DUPLEX)
         if (m_duplex) {
-          if (m_tx)
+          if (m_tx) {
             dmrRX.databit(bit, control);
-          else
+          } else {
+            // Not transmitting. The idle receiver still runs, because it is what
+            // notices a downlink activate and it is the only thing MMDVM-Host
+            // will accept from this state (CDMRControl::processWakeup rejects
+            // anything that is not a BSDWNACT CSBK).
+            //
+            // But it forwards nothing else, and that silently loses every short
+            // data transmission that arrives while the node is idle -- a text
+            // message, a position report, a message to a bot. Those complete in
+            // a few hundred milliseconds, long before a repeater keyed by a
+            // wake-up could take over, so on a duplex node they were simply
+            // never received. Measured on hardware: the preambles arrived and
+            // the data header and payload did not.
+            //
+            // So run the direct-mode receiver alongside it. It switches on every
+            // data type, and its output goes out as slot 2 through the ordinary
+            // data path rather than through the wake-up gate, which is what
+            // makes it work here where relaxing the idle receiver does not.
+            //
+            // The cost is honest and worth stating: everything received this way
+            // is reported as slot 2 whatever slot it truly arrived on, because
+            // the direct-mode receiver keeps no slot context. On a hotspot,
+            // which carries one conversation at a time, that costs nothing. On a
+            // real duplex repeater carrying both slots at once it would be
+            // wrong, and this is why the whole arrangement is gated on the
+            // operator having said the node is a hotspot.
             dmrIdleRX.databit(bit);
+            dmrDMORX.databit(bit);
+          }
         } else
           dmrDMORX.databit(bit);
 #else
