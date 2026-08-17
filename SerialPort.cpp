@@ -1368,6 +1368,67 @@ void CSerialPort::writeRSSIData(const uint8_t* data, uint8_t length)
 
 #endif
 
+
+// Report a DMR burst that correlated but was never passed to the host.
+//
+// Three places in the receive path drop a burst in complete silence: the colour
+// code comparison in CDMRSlotRX (which has no else branch), the same comparison
+// in CDMRDMORX, and CDMRIdleRX's rule that an idle duplex modem forwards only
+// CSBKs. None of them counts anything or logs anything, so an operator whose
+// radio disagrees with the node sees a node that reports nothing at all --
+// indistinguishable from never having transmitted. Diagnosing one such case
+// cost an evening and needed a software defined radio to see from outside.
+//
+// Deliberately NOT inside ENABLE_DEBUG, and deliberately not gated on m_debug.
+// Enabling ENABLE_DEBUG also enables the per-burst DEBUG calls in the receive
+// path, which put a line on the host link for every one of the roughly
+// seventeen bursts a second a busy channel carries. This is rate limited
+// instead, so it costs a few messages a minute at worst and nothing at all on a
+// node whose radios agree with it.
+//
+// where: 0 = slot receiver, 1 = idle receiver, 2 = simplex receiver.
+void CSerialPort::writeDMRDiscarded(uint8_t colorCode, uint8_t dataType, uint8_t where)
+{
+  // Report a newly seen combination at once, then stay quiet until the channel
+  // has produced a good few more. A radio sitting on the wrong colour code
+  // should say so once, not seventeen times a second.
+  static uint8_t  lastKey    = 0xFFU;
+  static uint16_t suppressed = 0U;
+
+  const uint16_t REPORT_EVERY = 200U;   // ~12 s of continuous traffic
+
+  uint8_t key = (uint8_t)((colorCode << 4) | (dataType & 0x0FU));
+  if (key == lastKey && suppressed < REPORT_EVERY) {
+    suppressed++;
+    return;
+  }
+  lastKey    = key;
+  suppressed = 0U;
+
+  uint8_t reply[130U];
+
+  reply[0U] = MMDVM_FRAME_START;
+  reply[1U] = 0U;
+  reply[2U] = MMDVM_DEBUG3;
+
+  const char* text = "DMR RX discarded (colour code, where<<8|type):";
+  uint8_t count = 3U;
+  for (uint8_t i = 0U; text[i] != '\0'; i++, count++)
+    reply[count] = text[i];
+
+  int16_t n1 = (int16_t)colorCode;
+  int16_t n2 = (int16_t)(((uint16_t)where << 8) | dataType);
+
+  reply[count++] = (n1 >> 8) & 0xFF;
+  reply[count++] = (n1 >> 0) & 0xFF;
+  reply[count++] = (n2 >> 8) & 0xFF;
+  reply[count++] = (n2 >> 0) & 0xFF;
+
+  reply[1U] = count;
+
+  writeInt(1U, reply, count, true);
+}
+
 #if defined(ENABLE_DEBUG)
 void CSerialPort::writeDebug(const char* text)
 {

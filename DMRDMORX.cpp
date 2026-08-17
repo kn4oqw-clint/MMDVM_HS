@@ -152,6 +152,10 @@ void CDMRDMORX::databit(bool bit)
             reset();
             break;
         }
+      } else {
+        // Simplex has no idle receiver, so this is the only place a burst is
+        // lost here -- and it was silent too. Same reasoning as CDMRSlotRX.
+        serial.writeDMRDiscarded(colorCode, dataType, 2U);
       }
     } else if (m_control == CONTROL_VOICE) {
       // Voice sync

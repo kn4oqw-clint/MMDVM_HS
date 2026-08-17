@@ -61,6 +61,9 @@ public:
   void writeRSSIData(const uint8_t* data, uint8_t length);
 #endif
 
+  // Always compiled, unlike the writeDebug family below: see the definition.
+  void writeDMRDiscarded(uint8_t colorCode, uint8_t dataType, uint8_t where);
+
 #if defined(ENABLE_DEBUG)
   void writeDebug(const char* text);
   void writeDebug(const char* text, int16_t n1);

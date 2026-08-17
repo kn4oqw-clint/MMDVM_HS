@@ -84,6 +84,14 @@ void CDMRIdleRX::databit(bool bit)
     if (colorCode == m_colorCode && dataType == DT_CSBK) {
       frame[0U] = CONTROL_IDLE | CONTROL_DATA | DT_CSBK;
       serial.writeDMRData(false, frame, DMR_FRAME_LENGTH_BYTES + 1U);
+    } else {
+      // Everything that is not a matching CSBK dies here, and until this line
+      // existed it died without a trace. That is the rule an idle duplex modem
+      // applies to the whole air: a short data transmission -- a text message,
+      // a position report -- arrives only if it leads with a preamble on our
+      // own colour code. Worth saying out loud, because from every surface
+      // above the modem it is indistinguishable from silence.
+      serial.writeDMRDiscarded(colorCode, dataType, 1U);
     }
 
     m_endPtr  = NOENDPTR;

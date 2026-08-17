@@ -223,6 +223,12 @@ void CDMRSlotRX::procSlot1()
             m_endPtr1 = NOENDPTR;
             break;
         }
+      } else {
+        // A burst we locked onto and then threw away for its colour code. This
+        // happened in complete silence, which makes a mismatched radio look
+        // exactly like a radio that never transmitted. Rate limited in the
+        // writer, so a station parked on the wrong colour code says so once.
+        serial.writeDMRDiscarded(colorCode, dataType, 0U);
       }
     } else if (m_control1 == CONTROL_VOICE) {
       // Voice sync
@@ -325,6 +331,10 @@ void CDMRSlotRX::procSlot2()
             m_endPtr2 = NOENDPTR;
             break;
         }
+      } else {
+        // See the note on slot 1: a burst discarded for its colour code used to
+        // leave no trace anywhere above this line.
+        serial.writeDMRDiscarded(colorCode, dataType, 0U);
       }
     } else if (m_control2 == CONTROL_VOICE) {
       // Voice sync
