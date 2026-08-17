@@ -1392,12 +1392,15 @@ void CSerialPort::writeDMRDiscarded(uint8_t colorCode, uint8_t dataType, uint8_t
   // Report a newly seen combination at once, then stay quiet until the channel
   // has produced a good few more. A radio sitting on the wrong colour code
   // should say so once, not seventeen times a second.
-  static uint8_t  lastKey    = 0xFFU;
+  static uint16_t lastKey    = 0xFFFFU;
   static uint16_t suppressed = 0U;
 
   const uint16_t REPORT_EVERY = 200U;   // ~12 s of continuous traffic
 
-  uint8_t key = (uint8_t)((colorCode << 4) | (dataType & 0x0FU));
+  // The key must include which receiver reported, or two receivers seeing the
+  // same burst collapse into one message and the second becomes invisible. That
+  // bug hid the direct-mode receiver's behaviour for a whole flash cycle.
+  uint16_t key = (uint16_t)(((uint16_t)where << 12) | (colorCode << 4) | (dataType & 0x0FU));
   if (key == lastKey && suppressed < REPORT_EVERY) {
     suppressed++;
     return;

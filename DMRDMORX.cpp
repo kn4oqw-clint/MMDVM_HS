@@ -181,6 +181,11 @@ void CDMRDMORX::databit(bool bit)
         } else {
           frame[0U] = ++m_n;
         }
+        // where = 3 means "the direct-mode receiver ACCEPTED this", the
+        // counterpart of the discard reports. Without it there is no way to tell
+        // a receiver that rejected a burst from one that never saw it, and those
+        // need completely different fixes.
+        serial.writeDMRDiscarded(m_colorCode, frame[0U] & 0x0FU, 3U);
         serial.writeDMRData(true, frame, DMR_FRAME_LENGTH_BYTES + 1U);
       } else if (m_state == DMORXS_DATA) {
         if (m_type != 0x00U) {
